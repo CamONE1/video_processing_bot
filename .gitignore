@@ -1,0 +1,18 @@
+# Наши секреты
+.env
+
+# Временные папки с видео и мусором
+temp_processing/
+*.mp4
+*.jpg
+*.jpeg
+*.png
+
+# Системные файлы Mac
+.DS_Store
+
+# Виртуальное окружение Python
+venv/
+env/
+__pycache__/
+*.pyc
