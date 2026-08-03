@@ -16,9 +16,12 @@ TEMP_DIR: str = os.getenv("TEMP_DIR", "temp_processing")
 
 DEFAULT_FPS: int = 30
 DEFAULT_DURATION: int = 140
-DEFAULT_TARGET_MB: int = 20
+
+# Потолок веса файла: битрейт ограничивается так, чтобы итог не превышал это значение.
+# Фактический вес обычно заметно меньше (кодирование по качеству, CRF).
+MAX_SIZE_MB: int = 20
+# Качество кодирования: меньше = лучше/тяжелее. 23 — стандарт x264, 18 — почти без потерь.
+VIDEO_CRF: int = 23
 
 DURATION_OPTIONS: list[int] = [60, 120, 140]
-SIZE_OPTIONS: list[int] = [10, 20, 30]
-TWO_PASS_SIZE_MB: int = 10
 AUDIO_BITRATE: str = "128k"

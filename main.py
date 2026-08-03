@@ -4,8 +4,7 @@ main.py — Telegram bot for video processing (iGaming Media Buyer Tool).
 Supports:
   • Direct uploads and forwarded messages (video / photo / album).
   • 1 photo + N videos → the photo becomes a static ending for every video.
-  • Inline menu: duration (60 / 120 / 140 s) and size (10 / 20 / 30 MB) presets.
-  • 2-pass encoding for the 10 MB preset.
+  • Inline menu: duration presets (60 / 120 / 140 s); output size is capped automatically.
   • Full cleanup of temporary files after sending.
 """
 
@@ -23,7 +22,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, FSInputFile, BotCommand
 from aiogram.client.session.aiohttp import AiohttpSession
 
-from config import BOT_TOKEN, DEFAULT_DURATION, DEFAULT_TARGET_MB, DURATION_OPTIONS, SIZE_OPTIONS, TEMP_DIR
+from config import BOT_TOKEN, DEFAULT_DURATION, DURATION_OPTIONS, MAX_SIZE_MB, TEMP_DIR
 from processor import cleanup_files, process_video
 
 logging.basicConfig(level=logging.INFO)
@@ -38,11 +37,10 @@ class VideoFlow(StatesGroup):
   choosing_settings = State()
 
 # --- KEYBOARDS ---
-def kb_settings(duration: int, size_mb: int) -> InlineKeyboardMarkup:
+def kb_settings(duration: int) -> InlineKeyboardMarkup:
   d_row = [InlineKeyboardButton(text=f"{'✅ ' if d == duration else ''}{d}сек", callback_data=f"dur:{d}") for d in DURATION_OPTIONS]
-  s_row = [InlineKeyboardButton(text=f"{'✅ ' if s == size_mb else ''}{s}MB", callback_data=f"size:{s}") for s in SIZE_OPTIONS]
   return InlineKeyboardMarkup(inline_keyboard=[
-    d_row, s_row, 
+    d_row,
     [InlineKeyboardButton(text="🚀 Начать рендер", callback_data="next_step")]
   ])
 
@@ -199,29 +197,29 @@ async def handle_photo(message: Message, state: FSMContext, bot: Bot):
     await run_render(message, state, bot, message.from_user.id)
   else:
     await state.set_state(VideoFlow.choosing_settings)
-    await message.answer("✅ <b>Шаг 2 завершен.</b> Фото получено.\n\n⚙️ <b>Шаг 3: Настройки</b>\nВыбери длину видео и сжатие файла:", reply_markup=kb_settings(data.get("duration", DEFAULT_DURATION), data.get("size_mb", DEFAULT_TARGET_MB)), parse_mode=ParseMode.HTML)
+    await message.answer("✅ <b>Шаг 2 завершен.</b> Фото получено.\n\n⚙️ <b>Шаг 3: Настройки</b>\nВыбери длину видео (итоговый вес — до {MAX_SIZE_MB}MB автоматически):".format(MAX_SIZE_MB=MAX_SIZE_MB), reply_markup=kb_settings(data.get("duration", DEFAULT_DURATION)), parse_mode=ParseMode.HTML)
 
 
 # --- STEP 3: SETTINGS ---
-@router.callback_query(F.data.startswith(("dur:", "size:")), VideoFlow.choosing_settings)
+@router.callback_query(F.data.startswith("dur:"), VideoFlow.choosing_settings)
 async def cb_preset(call: CallbackQuery, state: FSMContext):
-  key, val = call.data.split(":")
-  if key == "dur": await state.update_data(duration=int(val))
-  else: await state.update_data(size_mb=int(val))
+  await state.update_data(duration=int(call.data.split(":")[1]))
   data = await state.get_data()
-  await call.message.edit_reply_markup(reply_markup=kb_settings(data.get("duration", DEFAULT_DURATION), data.get("size_mb", DEFAULT_TARGET_MB)))
+  await call.message.edit_reply_markup(reply_markup=kb_settings(data.get("duration", DEFAULT_DURATION)))
 
 @router.callback_query(F.data == "next_step", VideoFlow.choosing_settings)
 async def cb_start_render_with_settings(call: CallbackQuery, state: FSMContext):
   data = await state.get_data()
-  await call.message.edit_text(f"✅ <b>Шаг 3 завершен.</b> Настройки: {data.get('duration', 140)}сек, {data.get('size_mb', 20)}MB\n\n🚀 Перехожу к обработке...", parse_mode=ParseMode.HTML)
+  await call.message.edit_text(f"✅ <b>Шаг 3 завершен.</b> Настройки: {data.get('duration', DEFAULT_DURATION)}сек, вес до {MAX_SIZE_MB}MB\n\n🚀 Перехожу к обработке...", parse_mode=ParseMode.HTML)
   await run_render(call.message, state, call.bot, call.from_user.id)
 
 # --- RENDER ---
 async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int):
   data = await state.get_data()
   videos = data.get("videos", []) 
-  photo, duration, size_mb = data.get("photo"), data.get("duration", 60), data.get("size_mb", 20)
+  photo = data.get("photo")
+  duration = data.get("duration", DEFAULT_DURATION)
+  size_mb = MAX_SIZE_MB
 
   total = len(videos)
   output_paths = []
@@ -244,12 +242,12 @@ async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int
         current_duration = duration
       else:
         orig_size_mb = os.path.getsize(v_path) / (1024 * 1024)
-        current_target_mb = max(1, int(orig_size_mb / 2)) 
-        current_duration = 60 
+        current_target_mb = max(1, int(orig_size_mb / 2))
+        current_duration = None  # без хвоста сохраняем оригинальную длительность
           
       actual_dur = await process_video(v_path, out_path, current_duration, current_target_mb, photo)
       
-      await status_msg.edit_text(f"📤 <b>{idx}/{total}</b>: Отправка готовых файлов...", parse_mode=ParseMode.HTML)
+      await status_msg.edit_text(f"📤 <b>{idx}/{total}</b>: Отправка готового файла...", parse_mode=ParseMode.HTML)
       
       real_size_mb = round(os.path.getsize(out_path) / (1024 * 1024), 1)
       total_real_size += real_size_mb
