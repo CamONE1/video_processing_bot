@@ -243,7 +243,7 @@ async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int
       else:
         orig_size_mb = os.path.getsize(v_path) / (1024 * 1024)
         current_target_mb = max(1, int(orig_size_mb / 2))
-        current_duration = None  # без хвоста сохраняем оригинальную длительность
+        current_duration = None
           
       actual_dur = await process_video(v_path, out_path, current_duration, current_target_mb, photo)
       
@@ -284,14 +284,14 @@ async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int
 # --- POST-RENDER ACTIONS ---
 @router.callback_query(F.data == "repeat")
 async def cb_repeat(call: CallbackQuery, state: FSMContext):
-  await call.message.edit_reply_markup(reply_markup=None) # Удаляем кнопки
-  await state.update_data(videos=[], is_repeat=True) # Сохраняем флаг повтора
+  await call.message.edit_reply_markup(reply_markup=None)
+  await state.update_data(videos=[], is_repeat=True)
   await state.set_state(VideoFlow.uploading_videos)
   await call.message.answer("🎬 <b>Повтор настроек:</b> Шаг 1: Присылай видео или несколько. Дождись ответа от бота.", reply_markup=kb_finish_videos(), parse_mode=ParseMode.HTML)
 
 @router.callback_query(F.data == "new_project")
 async def cb_new_proj(call: CallbackQuery, state: FSMContext):
-  await call.message.edit_reply_markup(reply_markup=None) # Удаляем кнопки
+  await call.message.edit_reply_markup(reply_markup=None)
   await cmd_new(call.message, state)
 
 async def setup_bot_commands(bot: Bot):

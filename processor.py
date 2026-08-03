@@ -103,8 +103,6 @@ async def process_video(video_path: str, output_path: str, target_duration: int 
 		]
 
 		if tail_photo and tail_sec > 0:
-			# Всё одной командой: видео + фото-хвост + тишина склеиваются в filter_complex,
-			# кодирование происходит один раз (раньше было три: main.mp4, tail.mp4, склейка)
 			vf_norm = vf_9_16 + f",fps={DEFAULT_FPS}"
 			if has_audio:
 				a_main = "[0:a]aformat=sample_rates=44100:channel_layouts=stereo[a0]"
