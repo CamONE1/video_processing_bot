@@ -23,19 +23,51 @@ Media buyers process dozens of video creatives daily. Ad platforms and messenger
 
 ## Setup
 
-1. Install [FFmpeg](https://ffmpeg.org/download.html) (must be available in `PATH`)
-2. Clone the repo and install dependencies:
-   ```bash
+1. Install [FFmpeg](https://ffmpeg.org/download.html) (must be available in `PATH`):
+
+   **macOS** (via [Homebrew](https://brew.sh)):
+```bash
+   brew install ffmpeg
+```
+
+   **Linux** (Debian / Ubuntu):
+```bash
+   sudo apt update && sudo apt install ffmpeg
+```
+
+   **Windows**: download the build from [ffmpeg.org](https://ffmpeg.org/download.html), unpack it, and add the `bin` folder to your `PATH`. Verify with `ffmpeg -version`.
+
+2. Clone the repository:
+```bash
+   git clone https://github.com/CamONE1/video_processing_bot.git
+   cd video_processing_bot
+```
+
+3. Create and activate a virtual environment, then install dependencies:
+
+   **macOS / Linux:**
+```bash
+   python3 -m venv venv
+   source venv/bin/activate
    pip install -r requirements.txt
-   ```
-3. Create a `.env` file:
-   ```
+```
+
+   **Windows:**
+```powershell
+   python -m venv venv
+   venv\Scripts\activate
+   pip install -r requirements.txt
+```
+
+4. Create a `.env` file in the project root:
+```
    BOT_TOKEN=your_telegram_bot_token
-   ```
-4. Run:
-   ```bash
-   python main.py
-   ```
+```
+   You can get a token from [@BotFather](https://t.me/BotFather) in Telegram.
+
+5. Run the bot:
+
+   **macOS / Linux:** `python3 main.py` — **Windows:** `python main.py`
 
 ## How It Works
 

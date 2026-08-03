@@ -1,5 +1,5 @@
 """
-config.py — Конфигурация Telegram-бота для обработки видео.
+config.py — Configuration for the video processing Telegram bot.
 """
 
 import os

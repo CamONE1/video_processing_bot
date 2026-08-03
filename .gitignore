@@ -1,17 +1,22 @@
-# Наши секреты
+# Secrets
 .env
 
-# Временные папки с видео и мусором
+# Temporary media files
 temp_processing/
 *.mp4
 *.jpg
 *.jpeg
 *.png
 
-# Системные файлы Mac
-.DS_Store
+# OS junk files
+.DS_Store          # macOS
+.AppleDouble       # macOS
+._*                # macOS resource forks
+Thumbs.db          # Windows
+Desktop.ini        # Windows
+*~                 # Linux backup files
 
-# Виртуальное окружение Python
+# Python virtual environment & cache
 venv/
 env/
 __pycache__/

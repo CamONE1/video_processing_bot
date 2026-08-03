@@ -1,12 +1,12 @@
 """
-main.py — Telegram-бот для обработки видео (iGaming Media Buyer Tool).
-
-Поддерживает:
-  • Прямые загрузки и пересланные сообщения (video / photo / album).
-  • 1 фото + N видео → фото становится статичной концовкой для каждого видео.
-  • Инлайн-меню: выбор длительности (60 / 120 / 140 с) и размера (10 / 20 / 30 MB).
-  • 2-pass encoding для пресета 10 MB.
-  • Полная очистка временных файлов после отправки.
+main.py — Telegram bot for video processing (iGaming Media Buyer Tool).
+ 
+Supports:
+  • Direct uploads and forwarded messages (video / photo / album).
+  • 1 photo + N videos → the photo becomes a static ending for every video.
+  • Inline menu: duration (60 / 120 / 140 s) and size (10 / 20 / 30 MB) presets.
+  • 2-pass encoding for the 10 MB preset.
+  • Full cleanup of temporary files after sending.
 """
 
 import os
@@ -37,7 +37,7 @@ class VideoFlow(StatesGroup):
   uploading_photo = State()
   choosing_settings = State()
 
-# --- КЛАВИАТУРЫ ---
+# --- KEYBOARDS ---
 def kb_settings(duration: int, size_mb: int) -> InlineKeyboardMarkup:
   d_row = [InlineKeyboardButton(text=f"{'✅ ' if d == duration else ''}{d}сек", callback_data=f"dur:{d}") for d in DURATION_OPTIONS]
   s_row = [InlineKeyboardButton(text=f"{'✅ ' if s == size_mb else ''}{s}MB", callback_data=f"size:{s}") for s in SIZE_OPTIONS]
@@ -77,7 +77,7 @@ async def _download(bot: Bot, file_id: str, suffix: str) -> str:
   await bot.download_file(file.file_path, destination=str(dst))
   return str(dst)
 
-# --- УДАЛЕНИЕ МУСОРНОГО ТЕКСТА, ГОЛОСОВЫХ И КРУЖОЧКОВ ---
+# --- CLEANUP OF TEXT, VOICE AND VIDEO-NOTE SPAM ---
 @router.message((F.text & ~F.text.startswith('/')) | F.voice | F.video_note)
 async def delete_trash_messages(message: Message):
   try: 
@@ -88,7 +88,7 @@ async def delete_trash_messages(message: Message):
       await warning.delete()
   except: pass
 
-# --- МЕНЮ И КОМАНДЫ ---
+# --- MENU AND COMMANDS ---
 @router.message(Command("start", "new"))
 async def cmd_new(message: Message, state: FSMContext):
   await state.clear()
@@ -105,7 +105,7 @@ async def cmd_clear(message: Message):
   await message.answer("🧹 Очистка истории:\nНажми <b>Три точки</b> (справа сверху) ➡️ <b>Очистить историю</b>.", parse_mode=ParseMode.HTML)
 
 
-# --- ШАГ 1: ИЗОЛИРОВАННАЯ ЗАГРУЗКА ВИДЕО ---
+# --- STEP 1: ISOLATED VIDEO UPLOAD ---
 @router.message(F.video | F.document, VideoFlow.uploading_videos)
 async def handle_video(message: Message, state: FSMContext, bot: Bot):
   if not message.video and not (message.document and "video" in message.document.mime_type): return
@@ -121,7 +121,7 @@ async def handle_video(message: Message, state: FSMContext, bot: Bot):
   orig_name = getattr(file_obj, "file_name", f"video_{len(videos)+1}.mp4")
   
   path = await _download(bot, file_obj.file_id, ".mp4")
-  videos.append({"path": path, "name": orig_name}) # Теперь храним словарь
+  videos.append({"path": path, "name": orig_name})
   await state.update_data(videos=videos)
 
   if message.media_group_id:
@@ -144,7 +144,7 @@ async def cb_videos_done(call: CallbackQuery, state: FSMContext):
   if not data.get("videos"):
     return await call.answer("❌ Сначала загрузи хотя бы одно видео!", show_alert=True)
   
-  # ЛОГИКА ПОВТОРА
+  # REPEAT FLOW
   if data.get("is_repeat"):
     if data.get("had_tail"):
       await state.set_state(VideoFlow.uploading_photo)
@@ -153,12 +153,12 @@ async def cb_videos_done(call: CallbackQuery, state: FSMContext):
       await call.message.edit_text("🚀 <b>Повтор:</b> Запускаю рендер (сжатие в 2 раза)...", parse_mode=ParseMode.HTML)
       return await run_render(call.message, state, call.bot, call.from_user.id)
 
-  # ОБЫЧНАЯ ЛОГИКА
+  # NORMAL FLOW
   await state.set_state(VideoFlow.asking_tail)
   await call.message.edit_text(f"✅ <b>Шаг 1 завершен.</b> Видео: {len(data['videos'])} шт.\n\n🖼 <b>Шаг 2: Фото-хвост</b>\nБудем добавлять статичное фото в конец креативов?", reply_markup=kb_ask_tail(), parse_mode=ParseMode.HTML)
 
 
-# --- ШАГ 2: ФОТО-ХВОСТ ---
+# --- STEP 2: PHOTO TAIL ---
 @router.callback_query(F.data == "tail_yes", VideoFlow.asking_tail)
 async def cb_yes_tail(call: CallbackQuery, state: FSMContext):
   await state.update_data(had_tail=True)
@@ -202,7 +202,7 @@ async def handle_photo(message: Message, state: FSMContext, bot: Bot):
     await message.answer("✅ <b>Шаг 2 завершен.</b> Фото получено.\n\n⚙️ <b>Шаг 3: Настройки</b>\nВыбери длину видео и сжатие файла:", reply_markup=kb_settings(data.get("duration", DEFAULT_DURATION), data.get("size_mb", DEFAULT_TARGET_MB)), parse_mode=ParseMode.HTML)
 
 
-# --- ШАГ 3: НАСТРОЙКИ ---
+# --- STEP 3: SETTINGS ---
 @router.callback_query(F.data.startswith(("dur:", "size:")), VideoFlow.choosing_settings)
 async def cb_preset(call: CallbackQuery, state: FSMContext):
   key, val = call.data.split(":")
@@ -217,7 +217,7 @@ async def cb_start_render_with_settings(call: CallbackQuery, state: FSMContext):
   await call.message.edit_text(f"✅ <b>Шаг 3 завершен.</b> Настройки: {data.get('duration', 140)}сек, {data.get('size_mb', 20)}MB\n\n🚀 Перехожу к обработке...", parse_mode=ParseMode.HTML)
   await run_render(call.message, state, call.bot, call.from_user.id)
 
-# --- РЕНДЕР ---
+# --- RENDER ---
 async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int):
   data = await state.get_data()
   videos = data.get("videos", []) 
@@ -227,7 +227,7 @@ async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int
   output_paths = []
   total_real_size = 0 
 
-  # === НАЧАЛО ЦИКЛА ===
+  # === PROCESSING LOOP ===
   for idx, v_item in enumerate(videos, 1):
     v_path = v_item["path"]
     orig_name = v_item["name"]
@@ -261,9 +261,9 @@ async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int
     except Exception as exc:
       logging.error(exc)
       await status_msg.edit_text(f"❌ Ошибка на видео {idx}: {str(exc)[:300]}")
-  # === КОНЕЦ ЦИКЛА ===
+  # === END OF LOOP ===
 
-  # === ФИНАЛИЗАЦИЯ (ВЫПОЛНЯЕТСЯ СТРОГО 1 РАЗ В КОНЦЕ) ===
+  # === FINALIZATION (RUNS EXACTLY ONCE) ===
   cleanup_files(*[v["path"] for v in videos], *output_paths)
   if photo:
     cleanup_files(photo)
@@ -276,7 +276,7 @@ async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int
   
   await bot.send_message(user_id, final_text, reply_markup=kb_post_render(), parse_mode=ParseMode.HTML)
 
-# --- ПОСТ-ДЕЙСТВИЯ ---
+# --- POST-RENDER ACTIONS ---
 @router.callback_query(F.data == "repeat")
 async def cb_repeat(call: CallbackQuery, state: FSMContext):
   await call.message.edit_reply_markup(reply_markup=None) # Удаляем кнопки

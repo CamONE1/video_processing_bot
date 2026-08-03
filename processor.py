@@ -1,13 +1,13 @@
 """
-processor.py — FFmpeg-обёртка для обработки видео.
+processor.py — FFmpeg wrapper for video processing.
 
-Логика:
-  • Определяет доступный видеокодек (h264_videotoolbox / libx264).
-  • Вычисляет целевой видеобитрейт из формулы: (TargetSize - AudioBudget) / Duration.
-  • Для пресета 10 МБ запускает 2-pass encoding для максимальной чёткости.
-  • Склеивает основное видео со статичной фото-концовкой (если передана).
-  • Стрипает все метаданные (-map_metadata -1).
-  • Принудительно устанавливает 30 fps.
+Logic:
+  • Computes the target video bitrate from the formula: (TargetSize - AudioBudget) / Duration.
+  • Locks the bitrate with minrate/maxrate for precise output file size.
+  • Runs 2-pass encoding for maximum sharpness at the target size.
+  • Concatenates the main video with a static photo ending (if provided).
+  • Strips all metadata (-map_metadata -1).
+  • Forces 30 fps output.
 """
 
 import asyncio
