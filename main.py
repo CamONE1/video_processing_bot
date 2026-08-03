@@ -21,6 +21,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, FSInputFile, BotCommand
+from aiogram.client.session.aiohttp import AiohttpSession
 
 from config import BOT_TOKEN, DEFAULT_DURATION, DEFAULT_TARGET_MB, DURATION_OPTIONS, SIZE_OPTIONS, TEMP_DIR
 from processor import cleanup_files, process_video
@@ -297,7 +298,8 @@ async def setup_bot_commands(bot: Bot):
   await bot.set_my_commands(commands)
 
 async def main():
-  bot = Bot(token=BOT_TOKEN)
+  session = AiohttpSession(timeout=300)
+  bot = Bot(token=BOT_TOKEN, session=session)
   await setup_bot_commands(bot)
   dp = Dispatcher(storage=MemoryStorage())
   dp.include_router(router)
