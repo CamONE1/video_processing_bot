@@ -32,12 +32,11 @@ router = Router()
 class VideoFlow(StatesGroup):
   uploading_videos = State()
   asking_tail = State()
-  confirm_no_tail = State() # Новое состояние для предупреждения
+  confirm_no_tail = State()
   uploading_photo = State()
   choosing_settings = State()
 
 # --- КЛАВИАТУРЫ ---
-# В функции kb_settings измени текст кнопки:
 def kb_settings(duration: int, size_mb: int) -> InlineKeyboardMarkup:
   d_row = [InlineKeyboardButton(text=f"{'✅ ' if d == duration else ''}{d}сек", callback_data=f"dur:{d}") for d in DURATION_OPTIONS]
   s_row = [InlineKeyboardButton(text=f"{'✅ ' if s == size_mb else ''}{s}MB", callback_data=f"size:{s}") for s in SIZE_OPTIONS]
@@ -93,7 +92,7 @@ async def delete_trash_messages(message: Message):
 async def cmd_new(message: Message, state: FSMContext):
   await state.clear()
   await state.set_state(VideoFlow.uploading_videos)
-  await message.answer("👋 <b>Привет! Я бот iGaming Video Processor, помогу тебе оптимизировать креотивы</b>\n\n🎬 <b>Шаг 1: Загрузка видео</b>\nПришли мне одно или несколько видео (max 10шт). ⚠️ Один файл должен весить не более 20 MB.\nКогда закончишь, дождись от меня ответа.", parse_mode=ParseMode.HTML)
+  await message.answer("👋 <b>Привет! Я бот iGaming Video Processor, помогу тебе оптимизировать креативы</b>\n\n🎬 <b>Шаг 1: Загрузка видео</b>\nПришли мне одно или несколько видео (max 10шт). ⚠️ Один файл должен весить не более 20 MB.\nКогда закончишь, дождись от меня ответа.", parse_mode=ParseMode.HTML)
 
 @router.message(Command("reset"))
 async def cmd_reset(message: Message, state: FSMContext):
@@ -112,14 +111,12 @@ async def handle_video(message: Message, state: FSMContext, bot: Bot):
   
   file_obj = message.video or message.document
   
-  # Проверка лимита веса (20 MB = 20 * 1024 * 1024 байт)
   if getattr(file_obj, "file_size", 0) > 20 * 1024 * 1024:
     return await message.answer("❌ <b>Ошибка:</b> Файл весит больше 20 MB. Telegram не дает ботам скачивать такие тяжелые файлы. Сожми его немного и пришли снова.", parse_mode=ParseMode.HTML)
 
   data = await state.get_data()
   videos = data.get("videos", [])
   
-  # Запоминаем оригинальное имя файла
   orig_name = getattr(file_obj, "file_name", f"video_{len(videos)+1}.mp4")
   
   path = await _download(bot, file_obj.file_id, ".mp4")
@@ -277,64 +274,6 @@ async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int
   final_text += "Что делаем дальше?"
   
   await bot.send_message(user_id, final_text, reply_markup=kb_post_render(), parse_mode=ParseMode.HTML)
-
-
-# async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int):
-#   data = await state.get_data()
-#   videos = data.get("videos", []) # Теперь это список словарей
-#   photo, duration, size_mb = data.get("photo"), data.get("duration", DEFAULT_DURATION), data.get("size_mb", DEFAULT_TARGET_MB)
-
-#   total = len(videos)
-#   output_paths = []
-#   total_real_size = 0 # Для подсчета среднего веса пачки
-
-#   for idx, v_item in enumerate(videos, 1):
-#     v_path = v_item["path"]
-#     orig_name = v_item["name"]
-    
-#     # Показываем статус инициализации
-#     status_msg = await bot.send_message(user_id, f"⏳ <b>{idx}/{total}</b>: Подготовка к кодированию...", parse_mode=ParseMode.HTML)
-    
-#     out_path = v_path.replace(".mp4", "_out.mp4")
-#     output_paths.append(out_path)
-    
-#     try:
-#       await status_msg.edit_text(f"⏳ <b>{idx}/{total}</b>: Обработка (это самая долгая часть)...", parse_mode=ParseMode.HTML)
-      
-#       # ДИНАМИЧЕСКИЙ РАСЧЕТ ВЕСА И ДЛИНЫ
-#       if photo:
-#         current_target_mb = size_mb
-#         current_duration = duration
-#       else:
-#         orig_size_mb = os.path.getsize(v_path) / (1024 * 1024)
-#         current_target_mb = max(1, int(orig_size_mb / 2)) # Сжатие ровно в 2 раза
-#         current_duration = 60 # Если фото нет, processor берет длину оригинала, это число игнорируется
-          
-#       actual_dur = await process_video(v_path, out_path, current_duration, current_target_mb, photo)
-      
-#       await status_msg.edit_text(f"📤 <b>{idx}/{total}</b>: Отправка готовых файлов...", parse_mode=ParseMode.HTML)
-      
-#       real_size_mb = round(os.path.getsize(out_path) / (1024 * 1024), 1)
-#       total_real_size += real_size_mb
-      
-#       caption = f"🎬 Готово: {idx}/{total}\n⏱ {int(actual_dur)}сек | 📦 Факт. вес: {real_size_mb} MB"
-      
-#       await bot.send_video(user_id, FSInputFile(out_path, filename=f"PRO_{orig_name}"), caption=caption)
-#       await status_msg.delete()
-#     except Exception as exc:
-#       logging.error(exc)
-#       await status_msg.edit_text(f"❌ Ошибка на видео {idx}: {str(exc)[:300]}")
-
-#     cleanup_files(*[v["path"] for v in videos], *output_paths)
-    
-#     # ПУНКТ 3: Среднее значение для пачки
-#     avg_size = round(total_real_size / total, 1) if total > 0 else 0
-#     final_text = f"✅ <b>Все файлы готовы!</b>\n"
-#     if total > 1:
-#       final_text += f"📊 Средний факт. вес: <b>~{avg_size} MB</b>\n\n"
-#     final_text += "Что делаем дальше?"
-    
-#     await bot.send_message(user_id, final_text, reply_markup=kb_post_render(), parse_mode=ParseMode.HTML)
 
 # --- ПОСТ-ДЕЙСТВИЯ ---
 @router.callback_query(F.data == "repeat")

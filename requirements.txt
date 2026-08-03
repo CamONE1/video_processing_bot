@@ -1,2 +1,4 @@
+# System dependency (not installable via pip): FFmpeg must be installed and available in PATH
+# https://ffmpeg.org/download.html
 aiogram==3.7.0
 python-dotenv

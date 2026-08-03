@@ -21,8 +21,6 @@ from config import AUDIO_BITRATE, DEFAULT_FPS, TEMP_DIR
 
 logger = logging.getLogger(__name__)
 
-# Полностью переходим на libx264. Apple VideoToolbox не умеет держать 
-# строгий битрейт и игнорирует minrate, убивая качество.
 ENCODER: str = "libx264"
 
 async def _run(cmd: list[str]) -> tuple[int, str, str]:
@@ -72,10 +70,8 @@ async def process_video(video_path: str, output_path: str, target_duration: int,
 			
 		video_kbps = calculate_video_bitrate(target_mb, final_dur)
 		
-		# CONTAIN AND CENTER: Уменьшаем, чтобы влезло, и заливаем черным фоном (без обрезки)
 		vf_9_16 = "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1"
 		
-		# ЖЕСТКИЙ КОНТРОЛЬ ВЕСА И КАЧЕСТВА: minrate и maxrate залочены на 100% целевого битрейта
 		flags = [
 			"-r", str(DEFAULT_FPS), "-c:v", ENCODER,
 			"-b:v", f"{video_kbps}k", 
@@ -106,7 +102,6 @@ async def process_video(video_path: str, output_path: str, target_duration: int,
 				"-map", "[v]", "-map", "[a]"
 			] + flags + [output_path]
 			
-			# Принудительный двойной проход (2-pass) для идеального распределения битрейта
 			passlogfile = str(tmp_dir / "pass")
 			await _run(concat_cmd[:-1] + ["-pass", "1", "-passlogfile", passlogfile, "-f", "mp4", "/dev/null"])
 			rc, _, err = await _run(concat_cmd[:-1] + ["-pass", "2", "-passlogfile", passlogfile, output_path])
@@ -114,7 +109,6 @@ async def process_video(video_path: str, output_path: str, target_duration: int,
 		else:
 			cmd = ["ffmpeg", "-y", "-i", video_path, "-t", str(final_dur), "-vf", vf_9_16] + flags
 			passlogfile = str(tmp_dir / "pass")
-			# ИСПРАВЛЕНИЕ: Убрали [:-1], так как output_path тут еще не добавлен в список
 			await _run(cmd + ["-pass", "1", "-passlogfile", passlogfile, "-f", "mp4", "/dev/null"])
 			rc, _, err = await _run(cmd + ["-pass", "2", "-passlogfile", passlogfile, output_path])
 			if rc != 0: raise RuntimeError(f"Рендер упал: {err[-300:]}")
