@@ -2,6 +2,10 @@
 
 A Telegram bot that automates video creative processing for iGaming media buying teams: batch compression with an automatic size cap, duration extension with a static photo tail, and format normalization (9:16, 30 fps, stripped metadata) — all through a guided inline-keyboard flow.
 
+## Demo
+
+https://github.com/user-attachments/assets/26e5efb5-d265-46fc-9ef1-6321c359400b
+
 ## The Problem
 
 Media buyers process dozens of video creatives daily. Ad platforms and messengers enforce strict file size limits, while campaigns often require specific durations and clean metadata. Doing this manually in video editors takes minutes per file; this bot does a batch in one pass, directly in Telegram, with no editing skills required.
