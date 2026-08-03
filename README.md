@@ -1,6 +1,6 @@
 # Video Processing Bot — iGaming Creative Optimizer
 
-A Telegram bot that automates video creative processing for iGaming media buying teams: batch compression to strict size targets, duration extension with a static photo tail, and format normalization (9:16, 30 fps, stripped metadata) — all through a guided inline-keyboard flow.
+A Telegram bot that automates video creative processing for iGaming media buying teams: batch compression with an automatic size cap, duration extension with a static photo tail, and format normalization (9:16, 30 fps, stripped metadata) — all through a guided inline-keyboard flow.
 
 ## The Problem
 
@@ -10,7 +10,7 @@ Media buyers process dozens of video creatives daily. Ad platforms and messenger
 
 - **Batch processing** — upload up to 10 videos at once (direct uploads, forwarded messages, albums)
 - **Photo tail** — attach one photo and the bot appends it as a static ending to every video, extending it to the target duration
-- **Size presets** — 10 / 20 / 30 MB targets; the 10 MB preset uses two-pass encoding for maximum quality at minimum size
+- **Automatic size cap** — output never exceeds 20 MB (`MAX_SIZE_MB` in config); encoding is quality-driven (CRF), so files come out as light as the content allows
 - **Duration presets** — 60 / 120 / 140 seconds
 - **Format normalization** — 1080×1920 (9:16) with letterboxing instead of cropping, forced 30 fps, all source metadata stripped
 - **Guided flow** — step-by-step inline keyboards with confirmations, repeat-with-same-settings mode, and automatic temp file cleanup
@@ -19,7 +19,7 @@ Media buyers process dozens of video creatives daily. Ad platforms and messenger
 
 - **Python 3.11+**, [aiogram 3](https://docs.aiogram.dev/) (async Telegram framework, FSM-based dialog flow)
 - **FFmpeg / ffprobe** for encoding, probing, and concatenation
-- Bitrate is computed from the target size: `(target_size − audio_budget) / duration`, locked with `minrate`/`maxrate` for precise output weight
+- Quality-driven encoding (CRF 23) with a hard bitrate ceiling derived from the size cap: `maxrate = (max_size − audio_budget) / duration`. Bits go where the picture needs them; the static tail costs almost nothing
 
 ## Setup
 
@@ -73,11 +73,11 @@ Media buyers process dozens of video creatives daily. Ad platforms and messenger
 
 ```
 main.py       — bot logic: FSM dialog states, inline keyboards, batch orchestration
-processor.py  — FFmpeg wrapper: bitrate math, two-pass encoding, photo-tail concat
+processor.py  — FFmpeg wrapper: bitrate ceiling math, CRF encoding, photo-tail concat
 config.py     — environment config and presets
 ```
 
-For each video the bot: probes duration and audio presence → computes the video bitrate from the selected size target → renders the photo tail (if any) and concatenates it with generated silent audio → runs two-pass x264 encoding → sends the result back and cleans up all temporary files.
+For each video the bot: probes duration and audio presence → computes the bitrate ceiling from the size cap → in a single FFmpeg pass scales the video, appends the photo tail with generated silent audio (if provided), and encodes with x264 CRF → sends the result back and cleans up all temporary files.
 
 ## Status
 
