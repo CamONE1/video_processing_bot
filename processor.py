@@ -17,7 +17,7 @@ import shutil
 import uuid
 from pathlib import Path
 
-from config import AUDIO_BITRATE, DEFAULT_FPS, TEMP_DIR
+from config import AUDIO_BITRATE, DEFAULT_FPS, TEMP_DIR, TWO_PASS_SIZE_MB
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,7 @@ async def process_video(video_path: str, output_path: str, target_duration: int,
 			final_dur = min(source_dur, target_duration)
 			
 		video_kbps = calculate_video_bitrate(target_mb, final_dur)
+		use_two_pass = target_mb <= TWO_PASS_SIZE_MB
 		
 		vf_9_16 = "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1"
 		
@@ -102,15 +103,21 @@ async def process_video(video_path: str, output_path: str, target_duration: int,
 				"-map", "[v]", "-map", "[a]"
 			] + flags + [output_path]
 			
-			passlogfile = str(tmp_dir / "pass")
-			await _run(concat_cmd[:-1] + ["-pass", "1", "-passlogfile", passlogfile, "-f", "mp4", "/dev/null"])
-			rc, _, err = await _run(concat_cmd[:-1] + ["-pass", "2", "-passlogfile", passlogfile, output_path])
+			if use_two_pass:
+				passlogfile = str(tmp_dir / "pass")
+				await _run(concat_cmd[:-1] + ["-pass", "1", "-passlogfile", passlogfile, "-f", "mp4", "/dev/null"])
+				rc, _, err = await _run(concat_cmd[:-1] + ["-pass", "2", "-passlogfile", passlogfile, output_path])
+			else:
+				rc, _, err = await _run(concat_cmd)
 			if rc != 0: raise RuntimeError(f"Склейка упала: {err[-300:]}")
 		else:
 			cmd = ["ffmpeg", "-y", "-i", video_path, "-t", str(final_dur), "-vf", vf_9_16] + flags
-			passlogfile = str(tmp_dir / "pass")
-			await _run(cmd + ["-pass", "1", "-passlogfile", passlogfile, "-f", "mp4", "/dev/null"])
-			rc, _, err = await _run(cmd + ["-pass", "2", "-passlogfile", passlogfile, output_path])
+			if use_two_pass:
+				passlogfile = str(tmp_dir / "pass")
+				await _run(cmd + ["-pass", "1", "-passlogfile", passlogfile, "-f", "mp4", "/dev/null"])
+				rc, _, err = await _run(cmd + ["-pass", "2", "-passlogfile", passlogfile, output_path])
+			else:
+				rc, _, err = await _run(cmd + [output_path])
 			if rc != 0: raise RuntimeError(f"Рендер упал: {err[-300:]}")
 			
 		return final_dur

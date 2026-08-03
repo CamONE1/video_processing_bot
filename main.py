@@ -256,7 +256,14 @@ async def run_render(message: Message, state: FSMContext, bot: Bot, user_id: int
       
       caption = f"🎬 Готово: {idx}/{total}\n⏱ {int(actual_dur)}сек | 📦 Факт. вес: {real_size_mb} МБ"
       
-      await bot.send_video(user_id, FSInputFile(out_path, filename=f"PRO_{orig_name}"), caption=caption)
+      for attempt in range(3):
+        try:
+          await bot.send_video(user_id, FSInputFile(out_path, filename=f"PRO_{orig_name}"), caption=caption, request_timeout=600)
+          break
+        except Exception as send_err:
+          logging.warning(f"send attempt {attempt + 1} failed: {send_err}")
+          if attempt == 2: raise
+          await asyncio.sleep(3)
       await status_msg.delete()
     except Exception as exc:
       logging.error(exc)
